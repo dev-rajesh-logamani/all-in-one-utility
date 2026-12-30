@@ -43,9 +43,8 @@ jobs:
       - name: Build Web PWA
         run: pnpm run build
 
-      # Cloudflare Pages has a 25 MiB per-file limit, and ffmpeg-core.wasm is ~34.7 MB.
-      # If you set the R2_BUCKET_NAME secret, upload ffmpeg-core.wasm to R2 and omit it
-      # from the static Pages bundle so every deploy succeeds cleanly.
+      # Workers Static Assets has a 25 MiB per-file limit, and ffmpeg-core.wasm is ~34.7 MB.
+      # Upload it to R2; worker/index.ts streams it from /wasm/ffmpeg-core.wasm.
       - name: Upload FFmpeg WASM to Cloudflare R2 (if configured)
         if: ${{ env.R2_BUCKET_NAME != '' }}
         env:
@@ -57,13 +56,12 @@ jobs:
               --file=dist/wasm/ffmpeg-core.wasm \
               --content-type=application/wasm \
               --remote
-            rm -f dist/wasm/ffmpeg-core.wasm
           fi
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy Cloudflare Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: web
-          command: pages deploy dist --project-name=${{ secrets.CF_PAGES_PROJECT_NAME || 'calmtools' }} --branch=main
+          command: deploy
