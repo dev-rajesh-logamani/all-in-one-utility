@@ -1,0 +1,69 @@
+name: Deploy Web PWA to Cloudflare
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build Web PWA
+        run: pnpm run build
+
+      # Cloudflare Pages has a 25 MiB per-file limit, and ffmpeg-core.wasm is ~34.7 MB.
+      # If you set the R2_BUCKET_NAME secret, upload ffmpeg-core.wasm to R2 and omit it
+      # from the static Pages bundle so every deploy succeeds cleanly.
+      - name: Upload FFmpeg WASM to Cloudflare R2 (if configured)
+        if: ${{ env.R2_BUCKET_NAME != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -f dist/wasm/ffmpeg-core.wasm ]; then
+            npx wrangler r2 object put "${R2_BUCKET_NAME}/wasm/ffmpeg-core.wasm" \
+              --file=dist/wasm/ffmpeg-core.wasm \
+              --content-type=application/wasm \
+              --remote
+            rm -f dist/wasm/ffmpeg-core.wasm
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          command: pages deploy dist --project-name=${{ secrets.CF_PAGES_PROJECT_NAME || 'calmtools' }} --branch=main
