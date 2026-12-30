@@ -1,0 +1,197 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 244 245 241;
+  --surface: 253 254 251;
+  --raise: 234 238 231;
+  --line: 216 223 212;
+  --ink: 19 32 27;
+  --muted: 80 95 87;
+  --accent: 14 105 79;
+  --on: 244 255 249;
+  --soft: 222 238 229;
+  color-scheme: light;
+}
+
+html.dark {
+  --bg: 11 19 17;
+  --surface: 16 27 24;
+  --raise: 23 37 33;
+  --line: 37 55 49;
+  --ink: 231 241 235;
+  --muted: 152 174 163;
+  --accent: 110 231 183;
+  --on: 6 32 22;
+  --soft: 22 52 42;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--ink));
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 3px;
+}
+
+.glow {
+  background: radial-gradient(
+    60% 70% at 75% 0%,
+    rgb(var(--accent) / 0.13),
+    transparent 70%
+  );
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 5.25rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background-color: rgb(var(--surface));
+  border: 1px solid rgb(var(--line));
+  text-align: left;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.tile:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--accent) / 0.55);
+  box-shadow: 0 12px 30px -18px rgb(var(--accent) / 0.55);
+}
+
+.tile .ico {
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.8rem;
+  background-color: rgb(var(--soft));
+  color: rgb(var(--accent));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile .go {
+  flex-shrink: 0;
+  opacity: 0;
+  color: rgb(var(--accent));
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.tile:hover .go,
+.tile:focus-visible .go {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+.cell {
+  border-radius: 0.7rem;
+  background-color: rgb(var(--surface));
+  border: 1px solid rgb(var(--line));
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.cell:hover {
+  border-color: rgb(var(--accent) / 0.55);
+  background-color: rgb(var(--soft));
+  color: rgb(var(--accent));
+}
+
+.scrollx {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollx::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-drawer-in {
+  animation: drawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tile:hover {
+    transform: none;
+  }
+  .animate-sheet-up,
+  .animate-drawer-in {
+    animation: none;
+  }
+}
+
+/* Custom hairline range sliders matching Design 2 emerald aesthetic */
+input[type="range"].calm-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(var(--raise));
+  border: 1px solid rgb(var(--line));
+  outline: none;
+}
+
+input[type="range"].calm-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+input[type="range"].calm-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: rgb(var(--accent));
+  border: 2px solid rgb(var(--surface));
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}

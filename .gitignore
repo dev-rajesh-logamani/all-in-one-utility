@@ -1,0 +1,81 @@
+# ==========================================
+# Root Monorepo .gitignore (Web + Android)
+# ==========================================
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.iml
+
+# Logs & Environment / Secrets
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# Web App (web/ — Vite, React, TS, pnpm, PWA)
+# ==========================================
+web/node_modules/
+web/dist/
+web/dist-ssr/
+web/.vite/
+web/.cache/
+web/coverage/
+web/*.local
+web/*.tsbuildinfo
+web/.eslintcache
+web/playwright-report/
+web/test-results/
+
+# Local hosting / deploy artifacts
+web/.vercel/
+web/.netlify/
+web/.wrangler/
+
+# Note: web/public/wasm/ffmpeg-core.{js,wasm} is intentionally tracked
+# for self-hosted offline builds. Uncomment below if serving from R2/CDN instead:
+# web/public/wasm/ffmpeg-core.wasm
+
+# ==========================================
+# Android App (android/ — Gradle, Kotlin, Compose)
+# ==========================================
+android/.gradle/
+android/build/
+android/*/build/
+android/app/build/
+android/local.properties
+android/.cxx/
+android/.externalNativeBuild/
+android/captures/
+android/.navigation/
+android/output.json
+
+# Generated APKs / AABs & Signing Secrets (NEVER commit!)
+android/*.apk
+android/*.aab
+android/*.ap_
+android/*.dex
+android/**/*.apk
+android/**/*.aab
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Android Studio / IntelliJ caches
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/.kotlin/
