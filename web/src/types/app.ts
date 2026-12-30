@@ -1,5 +1,7 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export type ColorSchemeId = 'emerald' | 'ocean' | 'indigo' | 'terracotta' | 'rose' | 'slate' | 'custom';
+
 export type CategoryId = 'video' | 'audio' | 'pdf' | 'converters';
 
 export type ToolCategoryFilter = 'all' | CategoryId;
@@ -59,6 +61,8 @@ export interface RecentItem {
 
 export interface AppSettings {
   theme: ThemeMode;
+  colorScheme: ColorSchemeId;
+  customAccent: string;
   defaultAudioFormat: 'wav' | 'mp3-lite';
   defaultImageFormat: 'image/webp' | 'image/jpeg' | 'image/png';
   defaultImageQuality: number;

@@ -8,6 +8,8 @@ const STORE_RECENTS = 'recents';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
+  colorScheme: 'emerald',
+  customAccent: '#0E694F',
   defaultAudioFormat: 'wav',
   defaultImageFormat: 'image/webp',
   defaultImageQuality: 0.88,

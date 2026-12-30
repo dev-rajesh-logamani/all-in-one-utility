@@ -13,7 +13,22 @@
           var dark =
             pref === 'dark' ||
             (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', dark);
+          var root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          var cached = localStorage.getItem('calmtools:tokens-cache');
+          if (cached) {
+            var parsed = JSON.parse(cached);
+            if (parsed && parsed.isDark === dark && parsed.tokens) {
+              var t = parsed.tokens;
+              ['bg', 'surface', 'raise', 'line', 'ink', 'muted', 'accent', 'on', 'soft'].forEach(
+                function (k) {
+                  if (t[k]) root.style.setProperty('--' + k, t[k]);
+                }
+              );
+              var meta = document.querySelector('meta[name="theme-color"]');
+              if (meta && t.themeColor) meta.setAttribute('content', t.themeColor);
+            }
+          }
         } catch (e) {}
       })();
     </script>
