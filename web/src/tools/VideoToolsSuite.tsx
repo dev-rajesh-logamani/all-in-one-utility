@@ -64,24 +64,41 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
   useEffect(() => {
     if (!file) {
       setPreviewUrl(null);
+      setDuration(0);
+      setStartSec(0);
+      setEndSec(10);
       return;
     }
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
+    setDuration(0);
+    setStartSec(0);
+    setEndSec(10);
     setResult(null);
     setError(null);
+    if (file.size === 0) {
+      setError('The selected video file is empty.');
+    }
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
   const handleRun = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected video file is empty.');
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);
     setResult(null);
 
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'mp4';
+      const getExt = (name: string, fallback: string) => {
+        const dotIdx = name.lastIndexOf('.');
+        return dotIdx >= 0 && dotIdx < name.length - 1 ? name.slice(dotIdx + 1).toLowerCase() : fallback;
+      };
+      const ext = getExt(file.name, 'mp4');
       const inName = `input.${ext}`;
       const outName = 'output.mp4';
       const inputs: { name: string; file: Blob }[] = [{ name: inName, file }];
@@ -89,18 +106,20 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
       let config = 'edited';
 
       switch (tool.id) {
-        case 'video-trim':
-          if (endSec <= startSec) {
+        case 'video-trim': {
+          const effectiveStart = duration > 0 ? Math.min(Math.max(0, startSec), duration) : Math.max(0, startSec);
+          const effectiveEnd = duration > 0 ? Math.min(Math.max(0, endSec), duration) : Math.max(0, endSec);
+          if (effectiveEnd <= effectiveStart) {
             throw new Error('End time must be greater than start time.');
           }
-          if (duration > 0 && startSec >= duration) {
+          if (duration > 0 && effectiveStart >= duration) {
             throw new Error('Start time must be shorter than the video duration.');
           }
-          config = `trim_${startSec.toFixed(1)}s_to_${endSec.toFixed(1)}s`;
+          config = `trim_${effectiveStart.toFixed(1)}s_to_${effectiveEnd.toFixed(1)}s`;
           args = [
             '-y',
-            '-ss', startSec.toFixed(2),
-            '-to', endSec.toFixed(2),
+            '-ss', effectiveStart.toFixed(2),
+            '-to', effectiveEnd.toFixed(2),
             '-i', inName,
             '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
             '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
@@ -108,6 +127,7 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
             outName,
           ];
           break;
+        }
         case 'crop-video': {
           const ratio = CROP_RATIOS.find((r) => r.id === cropId) ?? CROP_RATIOS[0];
           config = `crop_${cropId.replace(':', 'x')}`;
@@ -190,7 +210,8 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
           break;
         case 'add-audio-video': {
           if (!overlayFile) throw new Error('Please choose an audio file to add.');
-          const aExt = overlayFile.name.split('.').pop()?.toLowerCase() || 'mp3';
+          if (overlayFile.size === 0) throw new Error(`"${overlayFile.name}" is empty.`);
+          const aExt = getExt(overlayFile.name, 'mp3');
           const aName = `track.${aExt}`;
           inputs.push({ name: aName, file: overlayFile });
           config = mixAudio ? 'audio_mixed' : 'audio_replaced';
@@ -215,7 +236,8 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
         }
         case 'add-image-video': {
           if (!overlayFile) throw new Error('Please choose an image overlay.');
-          const iExt = overlayFile.name.split('.').pop()?.toLowerCase() || 'png';
+          if (overlayFile.size === 0) throw new Error(`"${overlayFile.name}" is empty.`);
+          const iExt = getExt(overlayFile.name, 'png');
           const iName = `overlay.${iExt}`;
           inputs.push({ name: iName, file: overlayFile });
           const posMap = {
@@ -291,7 +313,8 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
             onStatus: setStatusMsg,
           });
         } else if (tool.id === 'add-audio-video' && mixAudio) {
-          const aExt = overlayFile!.name.split('.').pop()?.toLowerCase() || 'mp3';
+          const aDot = overlayFile!.name.lastIndexOf('.');
+          const aExt = aDot >= 0 && aDot < overlayFile!.name.length - 1 ? overlayFile!.name.slice(aDot + 1).toLowerCase() : 'mp3';
           const aName = `track.${aExt}`;
           setStatusMsg('Original video is silent — adding new audio track...');
           blob = await runFFmpeg({
@@ -428,7 +451,10 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
                   max={duration || undefined}
                   step={0.1}
                   value={startSec}
-                  onChange={(e) => setStartSec(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={(e) => {
+                    const v = Math.max(0, Number(e.target.value) || 0);
+                    setStartSec(duration > 0 ? Math.min(v, duration) : v);
+                  }}
                   className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-ink"
                 />
               </label>
@@ -440,7 +466,10 @@ export function VideoToolsSuite({ tool, initialFiles, onComplete }: VideoToolsSu
                   max={duration || undefined}
                   step={0.1}
                   value={Number(endSec.toFixed(1))}
-                  onChange={(e) => setEndSec(Math.max(0.1, Number(e.target.value) || 0.1))}
+                  onChange={(e) => {
+                    const v = Math.max(0.1, Number(e.target.value) || 0.1);
+                    setEndSec(duration > 0 ? Math.min(v, duration) : v);
+                  }}
                   className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-ink"
                 />
               </label>

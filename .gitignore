@@ -52,9 +52,11 @@ web/.wrangler/
 # Android App (android/ — Gradle, Kotlin, Compose)
 # ==========================================
 android/.gradle/
+android/.gradle-home/
 android/build/
 android/*/build/
 android/app/build/
+android/dist/
 android/local.properties
 android/.cxx/
 android/.externalNativeBuild/

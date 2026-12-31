@@ -26,10 +26,15 @@ export function ImagesToPdfTool({
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles.length > 0) setFiles(initialFiles);
+    if (initialFiles.length > 0) {
+      setFiles(initialFiles);
+      setResult(null);
+      setError(null);
+    }
   }, [initialFiles]);
 
   const move = (idx: number, dir: -1 | 1) => {
+    setResult(null);
     setFiles((prev) => {
       const next = [...prev];
       const target = idx + dir;
@@ -41,6 +46,11 @@ export function ImagesToPdfTool({
 
   const handleBuild = async () => {
     if (files.length === 0) return;
+    const emptyFile = files.find((f) => f.size === 0);
+    if (emptyFile) {
+      setError(`"${emptyFile.name}" is empty.`);
+      return;
+    }
     setWorking(true);
     setError(null);
     setResult(null);

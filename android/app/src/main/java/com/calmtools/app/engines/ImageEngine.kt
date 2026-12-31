@@ -43,57 +43,71 @@ object ImageEngine {
         val results = mutableListOf<Pair<String, File>>()
         val usedNames = mutableSetOf<String>()
 
-        for (uri in uris) {
-            val origName = MediaStoreHelper.getDisplayName(context, uri)
-            val bitmap = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it)
-            } ?: throw IllegalStateException("Could not decode $origName")
+        try {
+            for (uri in uris) {
+                val origName = MediaStoreHelper.getDisplayName(context, uri)
+                val bitmap = context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                } ?: throw IllegalStateException("Could not decode $origName")
 
-            val targetW = max(1, (bitmap.width * scalePercent / 100f).roundToInt())
-            val targetH = max(1, (bitmap.height * scalePercent / 100f).roundToInt())
-            val scaled = if (targetW != bitmap.width || targetH != bitmap.height) {
-                Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
-            } else {
-                bitmap
-            }
-
-            val finalBmp = if (format == AndroidImageFormat.JPG || format == AndroidImageFormat.BMP) {
-                val filled = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
-                val c = Canvas(filled)
-                c.drawColor(bgColor)
-                c.drawBitmap(scaled, 0f, 0f, null)
-                filled
-            } else {
-                scaled
-            }
-
-            val qTag = if (format == AndroidImageFormat.PNG || format == AndroidImageFormat.BMP) "" else "q$quality"
-            val cfg = listOf(format.ext, qTag, "${scalePercent}pct").filter { it.isNotEmpty() }.joinToString("_")
-            val rawName = OutputNaming.buildOutputFileName(origName, cfg, format.ext)
-            val uniqueName = deduplicate(rawName, usedNames)
-
-            val outFile = File(context.cacheDir, "img_${System.currentTimeMillis()}_${results.size}.${format.ext}")
-            FileOutputStream(outFile).use { out ->
-                when (format) {
-                    AndroidImageFormat.BMP -> out.write(encodeBmp(finalBmp))
-                    AndroidImageFormat.PNG -> finalBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    AndroidImageFormat.JPG -> finalBmp.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(10, 100), out)
-                    AndroidImageFormat.WEBP -> {
-                        val compressFormat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            Bitmap.CompressFormat.WEBP_LOSSY
-                        } else {
-                            @Suppress("DEPRECATION")
-                            Bitmap.CompressFormat.WEBP
-                        }
-                        finalBmp.compress(compressFormat, quality.coerceIn(10, 100), out)
+                var scaled: Bitmap? = null
+                var finalBmp: Bitmap? = null
+                val outFile = File(context.cacheDir, "img_${System.currentTimeMillis()}_${results.size}.${format.ext}")
+                val uniqueName: String
+                try {
+                    require(bitmap.width > 0 && bitmap.height > 0) { "$origName has invalid dimensions." }
+                    val targetW = max(1, (bitmap.width * scalePercent / 100f).roundToInt())
+                    val targetH = max(1, (bitmap.height * scalePercent / 100f).roundToInt())
+                    scaled = if (targetW != bitmap.width || targetH != bitmap.height) {
+                        Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+                    } else {
+                        bitmap
                     }
-                }
-            }
 
-            if (finalBmp !== scaled && finalBmp !== bitmap) finalBmp.recycle()
-            if (scaled !== bitmap) scaled.recycle()
-            bitmap.recycle()
-            results.add(uniqueName to outFile)
+                    finalBmp = if (format == AndroidImageFormat.JPG || format == AndroidImageFormat.BMP) {
+                        val filled = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+                        val c = Canvas(filled)
+                        c.drawColor(bgColor)
+                        c.drawBitmap(scaled, 0f, 0f, null)
+                        filled
+                    } else {
+                        scaled
+                    }
+
+                    val qTag = if (format == AndroidImageFormat.PNG || format == AndroidImageFormat.BMP) "" else "q$quality"
+                    val cfg = listOf(format.ext, qTag, "${scalePercent}pct").filter { it.isNotEmpty() }.joinToString("_")
+                    val rawName = OutputNaming.buildOutputFileName(origName, cfg, format.ext)
+                    uniqueName = deduplicate(rawName, usedNames)
+
+                    FileOutputStream(outFile).use { out ->
+                        when (format) {
+                            AndroidImageFormat.BMP -> out.write(encodeBmp(finalBmp))
+                            AndroidImageFormat.PNG -> finalBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            AndroidImageFormat.JPG -> finalBmp.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(10, 100), out)
+                            AndroidImageFormat.WEBP -> {
+                                val compressFormat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    Bitmap.CompressFormat.WEBP_LOSSY
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    Bitmap.CompressFormat.WEBP
+                                }
+                                finalBmp.compress(compressFormat, quality.coerceIn(10, 100), out)
+                            }
+                        }
+                    }
+                } catch (t: Throwable) {
+                    outFile.delete()
+                    throw t
+                } finally {
+                    if (finalBmp != null && finalBmp !== scaled && finalBmp !== bitmap) finalBmp.recycle()
+                    if (scaled != null && scaled !== bitmap) scaled.recycle()
+                    bitmap.recycle()
+                }
+                results.add(uniqueName to outFile)
+            }
+        } catch (t: Throwable) {
+            results.forEach { it.second.delete() }
+            throw t
         }
 
         if (results.size == 1) {
@@ -102,15 +116,23 @@ object ImageEngine {
         }
 
         val firstOrig = MediaStoreHelper.getDisplayName(context, uris.first())
-        val zipName = OutputNaming.buildOutputFileName(firstOrig, "batch_${results.size}_${format.ext}_q$quality", "zip")
+        val batchQTag = if (format == AndroidImageFormat.PNG || format == AndroidImageFormat.BMP) "" else "q$quality"
+        val batchCfg = listOf("batch_${results.size}", format.ext, batchQTag, "${scalePercent}pct").filter { it.isNotEmpty() }.joinToString("_")
+        val zipName = OutputNaming.buildOutputFileName(firstOrig, batchCfg, "zip")
         val zipFile = File(context.cacheDir, "img_batch_${System.currentTimeMillis()}.zip")
-        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
-            for ((name, file) in results) {
-                zos.putNextEntry(ZipEntry(name))
-                file.inputStream().use { it.copyTo(zos) }
-                zos.closeEntry()
-                file.delete()
+        try {
+            ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+                for ((name, file) in results) {
+                    zos.putNextEntry(ZipEntry(name))
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                    file.delete()
+                }
             }
+        } catch (t: Throwable) {
+            results.forEach { it.second.delete() }
+            zipFile.delete()
+            throw t
         }
         return EngineOutput(zipFile, zipName, "application/zip")
     }

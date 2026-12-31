@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,19 +67,25 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.calmtools.app.core.ColorSchemeId
 import com.calmtools.app.core.OutputNaming
 import com.calmtools.app.core.SharedFile
 import com.calmtools.app.core.ThemeMode
 import com.calmtools.app.core.ToolCategory
 import com.calmtools.app.core.ToolDef
 import com.calmtools.app.data.ToolRegistry
+import com.calmtools.app.ui.theme.parseHexColorOrDefault
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalmToolsApp(
     incomingFiles: List<SharedFile>,
     themeMode: ThemeMode,
+    colorSchemeId: ColorSchemeId,
+    customAccentHex: String,
     onThemeChange: (ThemeMode) -> Unit,
+    onColorSchemeChange: (ColorSchemeId) -> Unit,
+    onCustomAccentChange: (String) -> Unit,
     onClearIncoming: () -> Unit
 ) {
     val context = LocalContext.current
@@ -190,7 +197,7 @@ fun CalmToolsApp(
             Box(contentAlignment = Alignment.TopCenter) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     NavigationBarItem(
-                        selected = true,
+                        selected = !showActionsSheet && !showSearchSheet && !showMoreSheet,
                         onClick = {
                             selectedCategory = null
                             showActionsSheet = false
@@ -198,13 +205,13 @@ fun CalmToolsApp(
                             showMoreSheet = false
                         },
                         icon = { Icon(Icons.Outlined.Home, contentDescription = "Tools") },
-                        label = { Text("Tools") }
+                        label = { Text("Tools", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                     NavigationBarItem(
                         selected = showActionsSheet,
                         onClick = { showActionsSheet = true },
                         icon = { Icon(Icons.Outlined.GridView, contentDescription = "Actions") },
-                        label = { Text("Actions") }
+                        label = { Text("Actions", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                     // Spacer slot for center elevated "+ File" FAB
                     Spacer(Modifier.weight(1f))
@@ -212,13 +219,13 @@ fun CalmToolsApp(
                         selected = showSearchSheet,
                         onClick = { showSearchSheet = true },
                         icon = { Icon(Icons.Outlined.Search, contentDescription = "Search") },
-                        label = { Text("Search") }
+                        label = { Text("Search", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                     NavigationBarItem(
                         selected = showMoreSheet,
                         onClick = { showMoreSheet = true },
                         icon = { Icon(Icons.Outlined.Settings, contentDescription = "More") },
-                        label = { Text("More") }
+                        label = { Text("More", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
 
@@ -380,6 +387,10 @@ fun CalmToolsApp(
                 favorites = if (favorites.contains(tool.id)) favorites - tool.id else favorites + tool.id
             },
             onPickFiles = { filePicker.launch(arrayOf("*/*")) },
+            onHandoff = { nextTool, outFile ->
+                stagedFiles = listOf(outFile)
+                activeTool = nextTool
+            },
             onDismiss = { activeTool = null }
         )
     }
@@ -461,6 +472,7 @@ fun CalmToolsApp(
 
     // More / Theme / Settings Sheet
     if (showMoreSheet) {
+        var hexInput by remember(customAccentHex) { mutableStateOf(customAccentHex) }
         ModalBottomSheet(
             onDismissRequest = { showMoreSheet = false },
             containerColor = MaterialTheme.colorScheme.surface
@@ -470,7 +482,7 @@ fun CalmToolsApp(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("Appearance & Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,6 +494,79 @@ fun CalmToolsApp(
                         )
                     }
                 }
+                Text(
+                    text = "Color scheme",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ColorSchemeId.entries.filter { it != ColorSchemeId.CUSTOM }.forEach { scheme ->
+                        val active = colorSchemeId == scheme
+                        Surface(
+                            onClick = { onColorSchemeChange(scheme) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+                            border = BorderStroke(
+                                width = if (active) 1.5.dp else 1.dp,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(androidx.compose.ui.graphics.Color(scheme.swatchHex))
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                )
+                                Text(
+                                    text = scheme.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(parseHexColorOrDefault(hexInput))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { hexInput = it },
+                        label = { Text("Custom hex") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = { onCustomAccentChange(hexInput.trim()) },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Apply")
+                    }
+                }
+                Text(
+                    text = "Backgrounds, borders, pills, and highlights adapt automatically to your base color.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text(
                     text = "Output naming: <filename>_<target_config_in_snake_case>.<ext>",
                     style = MaterialTheme.typography.bodySmall,

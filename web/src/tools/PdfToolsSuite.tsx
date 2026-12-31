@@ -61,18 +61,38 @@ export function PdfToolsSuite({ tool, initialFiles, onComplete }: PdfToolsSuiteP
   useEffect(() => {
     if (!file) {
       setPageCount(null);
+      setResult(null);
+      setRenderedImages([]);
+      setError(null);
       return;
     }
+    let cancelled = false;
+    setPageCount(null);
     setResult(null);
     setRenderedImages([]);
     setError(null);
+    if (file.size === 0) {
+      setError('The selected PDF file is empty.');
+      return;
+    }
     getPdfPageCount(file)
-      .then((n) => setPageCount(n))
-      .catch(() => setPageCount(null));
+      .then((n) => {
+        if (!cancelled) setPageCount(n);
+      })
+      .catch(() => {
+        if (!cancelled) setPageCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [file]);
 
   const handleRun = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected PDF file is empty.');
+      return;
+    }
     setWorking(true);
     setError(null);
     setResult(null);

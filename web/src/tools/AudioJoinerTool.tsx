@@ -34,6 +34,9 @@ export function AudioJoinerTool({ tool, initialFiles, onComplete }: AudioJoinerT
     try {
       const added: TrackItem[] = [];
       for (const f of files) {
+        if (f.size === 0) {
+          throw new Error(`"${f.name}" is empty.`);
+        }
         const buf = await decodeAudioFile(f);
         added.push({
           id: uid('trk'),
@@ -59,6 +62,7 @@ export function AudioJoinerTool({ tool, initialFiles, onComplete }: AudioJoinerT
   }, []);
 
   const move = (idx: number, dir: -1 | 1) => {
+    setResult(null);
     setTracks((prev) => {
       const next = [...prev];
       const target = idx + dir;
@@ -169,7 +173,10 @@ export function AudioJoinerTool({ tool, initialFiles, onComplete }: AudioJoinerT
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTracks((prev) => prev.filter((item) => item.id !== t.id))}
+                      onClick={() => {
+                        setResult(null);
+                        setTracks((prev) => prev.filter((item) => item.id !== t.id));
+                      }}
                       className="rounded-md border border-line bg-surface p-1 text-muted hover:text-red-500"
                       aria-label="Remove track"
                     >

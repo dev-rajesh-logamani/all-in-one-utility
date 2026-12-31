@@ -1,11 +1,14 @@
 package com.calmtools.app.engines
 
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import java.io.File
@@ -81,5 +84,54 @@ object MediaStoreHelper {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, "Share output"))
+    }
+
+    fun openFile(context: Context, uri: Uri, mimeType: String) {
+        val resolvedMime = mimeType.ifBlank { "*/*" }
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, resolvedMime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(viewIntent)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                context.startActivity(Intent.createChooser(viewIntent, "Open file"))
+            } catch (_: ActivityNotFoundException) {
+                // No app available to open this file type.
+            }
+        }
+    }
+
+    fun openDownloadsFolder(context: Context) {
+        val folderUri = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:${Environment.DIRECTORY_DOWNLOADS}/CalmTools"
+        )
+        val docsIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(folderUri, DocumentsContract.Document.MIME_TYPE_DIR)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(docsIntent)
+            return
+        } catch (_: Exception) {
+            // Fall through to system Downloads UI.
+        }
+        try {
+            context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+            return
+        } catch (_: Exception) {
+            // Fall through to generic chooser.
+        }
+        try {
+            val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "*/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            context.startActivity(Intent.createChooser(fallback, "Open Downloads"))
+        } catch (_: Exception) {
+            // No file manager available on device.
+        }
     }
 }

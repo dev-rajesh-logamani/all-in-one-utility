@@ -41,6 +41,9 @@ export function ImageConverterTool({
   useEffect(() => {
     if (initialFiles.length > 0) {
       setFiles(initialFiles);
+      setResults([]);
+      setZipArtifact(null);
+      setError(null);
     }
   }, [initialFiles]);
 
@@ -52,6 +55,10 @@ export function ImageConverterTool({
     setZipArtifact(null);
 
     try {
+      const emptyFile = files.find((f) => f.size === 0);
+      if (emptyFile) {
+        throw new Error(`"${emptyFile.name}" is empty.`);
+      }
       const parsedMax = Number(maxWidth) > 0 ? Number(maxWidth) : null;
       const converted: ConvertedImageResult[] = [];
       const usedNames = new Set<string>();

@@ -42,10 +42,17 @@ export function MergeVideosTool({ tool, initialFiles, onComplete }: MergeVideosT
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles.length > 0) setFiles(initialFiles);
+    if (initialFiles.length > 0) {
+      setFiles(initialFiles);
+      setResult(null);
+      setError(null);
+      setProgress(0);
+      setStatusMsg('');
+    }
   }, [initialFiles]);
 
   const move = (idx: number, dir: -1 | 1) => {
+    setResult(null);
     setFiles((prev) => {
       const next = [...prev];
       const target = idx + dir;
@@ -57,6 +64,11 @@ export function MergeVideosTool({ tool, initialFiles, onComplete }: MergeVideosT
 
   const handleMerge = async () => {
     if (files.length < 2) return;
+    const emptyFile = files.find((f) => f.size === 0);
+    if (emptyFile) {
+      setError(`"${emptyFile.name}" is empty.`);
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);
@@ -64,10 +76,11 @@ export function MergeVideosTool({ tool, initialFiles, onComplete }: MergeVideosT
 
     try {
       const { width: targetW, height: targetH } = await probeVideoDims(files[0]);
-      const inputs: { name: string; file: Blob }[] = files.map((f, i) => ({
-        name: `in_${i}.${f.name.split('.').pop()?.toLowerCase() || 'mp4'}`,
-        file: f,
-      }));
+      const inputs: { name: string; file: Blob }[] = files.map((f, i) => {
+        const dotIdx = f.name.lastIndexOf('.');
+        const ext = dotIdx >= 0 && dotIdx < f.name.length - 1 ? f.name.slice(dotIdx + 1).toLowerCase() : 'mp4';
+        return { name: `in_${i}.${ext}`, file: f };
+      });
       const inputArgs = inputs.flatMap((inp) => ['-i', inp.name]);
       const videoFilters = inputs.map(
         (_, i) =>

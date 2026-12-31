@@ -46,6 +46,10 @@ export function Phase4ConvertersTool({
 
   const handleRun = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected file is empty.');
+      return;
+    }
     setWorking(true);
     setError(null);
     setResult(null);

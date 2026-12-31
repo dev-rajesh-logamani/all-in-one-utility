@@ -57,6 +57,7 @@ export function PdfMergeTool({ tool, initialFiles, onComplete }: PdfMergeToolPro
   }, []);
 
   const move = (idx: number, dir: -1 | 1) => {
+    setResult(null);
     setItems((prev) => {
       const next = [...prev];
       const target = idx + dir;
@@ -157,7 +158,10 @@ export function PdfMergeTool({ tool, initialFiles, onComplete }: PdfMergeToolPro
                   </button>
                   <button
                     type="button"
-                    onClick={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}
+                    onClick={() => {
+                      setResult(null);
+                      setItems((prev) => prev.filter((x) => x.id !== item.id));
+                    }}
                     className="rounded-md border border-line bg-surface p-1 text-muted hover:text-red-500"
                     aria-label="Remove"
                   >

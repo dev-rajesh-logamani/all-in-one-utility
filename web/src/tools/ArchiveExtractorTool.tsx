@@ -27,9 +27,17 @@ export function ArchiveExtractorTool({ tool, initialFiles, onComplete }: Archive
   useEffect(() => {
     if (!file) {
       setEntries([]);
+      setError(null);
+      return;
+    }
+    if (file.size === 0) {
+      setEntries([]);
+      setLoading(false);
+      setError('The selected archive file is empty.');
       return;
     }
     let cancelled = false;
+    setEntries([]);
     setLoading(true);
     setError(null);
     extractArchiveFile(file)

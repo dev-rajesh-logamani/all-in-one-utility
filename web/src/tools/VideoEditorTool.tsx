@@ -51,6 +51,15 @@ export function VideoEditorTool({ tool, initialFiles, onComplete }: VideoEditorT
 
   const handleExport = async () => {
     if (clips.length === 0) return;
+    const emptyClip = clips.find((f) => f.size === 0);
+    if (emptyClip) {
+      setError(`"${emptyClip.name}" is empty.`);
+      return;
+    }
+    if (musicFile && musicFile.size === 0) {
+      setError(`"${musicFile.name}" is empty.`);
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);

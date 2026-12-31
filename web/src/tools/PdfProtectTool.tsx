@@ -21,7 +21,11 @@ export function PdfProtectTool({ tool, initialFiles, onComplete }: PdfProtectToo
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles[0] && initialFiles[0] !== file) setFile(initialFiles[0]);
+    if (initialFiles[0] && initialFiles[0] !== file) {
+      setFile(initialFiles[0]);
+      setResult(null);
+      setError(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFiles]);
 

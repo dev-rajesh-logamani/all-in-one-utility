@@ -35,12 +35,22 @@ export function AudioConverterTool({ tool, initialFiles, onComplete }: AudioConv
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles[0] && initialFiles[0] !== file) setFile(initialFiles[0]);
+    if (initialFiles[0] && initialFiles[0] !== file) {
+      setFile(initialFiles[0]);
+      setResult(null);
+      setError(null);
+      setProgress(0);
+      setStatusMsg('');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFiles]);
 
   const handleConvert = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected file is empty.');
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);

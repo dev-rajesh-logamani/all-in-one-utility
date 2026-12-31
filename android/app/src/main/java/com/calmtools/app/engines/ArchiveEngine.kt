@@ -26,6 +26,7 @@ object ArchiveEngine {
         val lower = name.lowercase()
         val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Could not read archive.")
+        require(raw.isNotEmpty()) { "This archive file is empty." }
 
         val entries = when {
             lower.endsWith(".zip") || (raw.size >= 2 && raw[0] == 0x50.toByte() && raw[1] == 0x4B.toByte()) -> {
@@ -59,6 +60,7 @@ object ArchiveEngine {
 
     fun extractAllToZip(context: Context, uri: Uri): EngineOutput {
         val (origName, entries) = extractEntries(context, uri)
+        require(entries.isNotEmpty()) { "This archive contains no files to extract." }
         val outName = OutputNaming.buildOutputFileName(origName, "extracted_zip", "zip")
         val outFile = File(context.cacheDir, "arc_ext_${System.currentTimeMillis()}.zip")
         writeZip(entries, outFile)
@@ -81,6 +83,7 @@ object ArchiveEngine {
                 ArchiveEntryData(n, b)
             }
         }
+        require(entries.isNotEmpty()) { "No files found to package into an archive." }
 
         val cfg = if (isSingleArchive) format.ext else "bundle_${uris.size}_files_${format.ext}"
         val outName = OutputNaming.buildOutputFileName(firstName, cfg, format.ext)

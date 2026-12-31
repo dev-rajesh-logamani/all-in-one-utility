@@ -33,19 +33,30 @@ export function VideoConverterTool({ tool, initialFiles, onComplete }: VideoConv
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles[0] && initialFiles[0] !== file) setFile(initialFiles[0]);
+    if (initialFiles[0] && initialFiles[0] !== file) {
+      setFile(initialFiles[0]);
+      setResult(null);
+      setError(null);
+      setProgress(0);
+      setStatusMsg('');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFiles]);
 
   const handleConvert = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected video file is empty.');
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);
     setResult(null);
 
     try {
-      const inExt = file.name.split('.').pop()?.toLowerCase() || 'mp4';
+      const dotIdx = file.name.lastIndexOf('.');
+      const inExt = dotIdx >= 0 && dotIdx < file.name.length - 1 ? file.name.slice(dotIdx + 1).toLowerCase() : 'mp4';
       const inName = `input.${inExt}`;
       const outName = `output.${target}`;
       const spec = VIDEO_TARGETS.find((t) => t.ext === target) ?? VIDEO_TARGETS[0];
@@ -139,7 +150,7 @@ export function VideoConverterTool({ tool, initialFiles, onComplete }: VideoConv
               <p className="truncate font-semibold text-ink">{file.name}</p>
               <p className="text-[11px] text-muted">{formatBytes(file.size)}</p>
             </div>
-            <button type="button" onClick={() => setFile(null)} className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] text-muted">Change</button>
+            <button type="button" onClick={() => { setFile(null); setResult(null); setError(null); }} className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] text-muted">Change</button>
           </div>
         )}
       </section>

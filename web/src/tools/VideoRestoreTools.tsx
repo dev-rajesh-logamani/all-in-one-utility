@@ -41,17 +41,30 @@ export function VideoRestoreTools({ tool, initialFiles, onComplete }: VideoResto
   useEffect(() => {
     if (!file) {
       setPreviewUrl(null);
+      setVidW(1280);
+      setVidH(720);
+      setResult(null);
+      setError(null);
       return;
     }
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
+    setVidW(1280);
+    setVidH(720);
     setResult(null);
     setError(null);
+    if (file.size === 0) {
+      setError('The selected video file is empty.');
+    }
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
   const handleRun = async () => {
     if (!file) return;
+    if (file.size === 0) {
+      setError('The selected video file is empty.');
+      return;
+    }
     setWorking(true);
     setProgress(0);
     setError(null);

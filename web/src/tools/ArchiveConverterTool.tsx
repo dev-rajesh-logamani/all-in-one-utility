@@ -30,7 +30,11 @@ export function ArchiveConverterTool({ tool, initialFiles, onComplete }: Archive
   const [result, setResult] = useState<ArtifactRef | null>(null);
 
   useEffect(() => {
-    if (initialFiles.length > 0) setFiles(initialFiles);
+    if (initialFiles.length > 0) {
+      setFiles(initialFiles);
+      setResult(null);
+      setError(null);
+    }
   }, [initialFiles]);
 
   const handlePack = async () => {
@@ -46,6 +50,9 @@ export function ArchiveConverterTool({ tool, initialFiles, onComplete }: Archive
         files.length === 1 && /\.(zip|tar|tar\.gz|tgz|gz)$/i.test(single.name);
 
       if (isArchive) {
+        if (single.size === 0) {
+          throw new Error('The selected archive file is empty.');
+        }
         entries = await extractArchiveFile(single);
       } else {
         entries = await filesToEntries(files);

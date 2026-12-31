@@ -82,14 +82,32 @@ export function AudioProcessorTool({ tool, initialFiles, onComplete }: AudioProc
     if (!file) {
       setBuffer(null);
       setPeaks([]);
+      setError(null);
+      setResult(null);
+      setStartSec(0);
+      setEndSec(0);
+      setFadeIn(0);
+      setFadeOut(0);
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    setBuffer(null);
+    setPeaks([]);
+    setStartSec(0);
+    setEndSec(0);
+    setFadeIn(0);
+    setFadeOut(0);
     setError(null);
     setResult(null);
     stopPreview();
 
+    if (file.size === 0) {
+      setLoading(false);
+      setError('The selected audio file is empty.');
+      return;
+    }
+
+    setLoading(true);
     decodeAudioFile(file)
       .then((decoded) => {
         if (cancelled) return;
@@ -168,8 +186,10 @@ export function AudioProcessorTool({ tool, initialFiles, onComplete }: AudioProc
       });
     }
 
-    const offset = tool.id === 'audio-trim' ? startSec : 0;
-    const playDur = tool.id === 'audio-trim' ? Math.max(0.1, endSec - startSec) : previewBuf.duration;
+    const offset = tool.id === 'audio-trim' ? Math.max(0, Math.min(startSec, previewBuf.duration)) : 0;
+    const playDur = tool.id === 'audio-trim'
+      ? Math.max(0.01, Math.min(previewBuf.duration - offset, endSec - offset))
+      : previewBuf.duration;
     const startedAt = ctx.currentTime;
 
     if (tool.id === 'audio-trim' && (fadeIn > 0 || fadeOut > 0)) {
@@ -225,10 +245,13 @@ export function AudioProcessorTool({ tool, initialFiles, onComplete }: AudioProc
 
       switch (tool.id) {
         case 'audio-trim': {
-          outBuf = trimAudioBuffer(buffer, startSec, endSec, fadeIn, fadeOut);
+          const clipDur = Math.max(0, endSec - startSec);
+          const safeFadeIn = Math.min(fadeIn, clipDur);
+          const safeFadeOut = Math.min(fadeOut, clipDur);
+          outBuf = trimAudioBuffer(buffer, startSec, endSec, safeFadeIn, safeFadeOut);
           const fadeParts = [
-            fadeIn > 0 ? `fi_${fadeIn.toFixed(1)}s` : '',
-            fadeOut > 0 ? `fo_${fadeOut.toFixed(1)}s` : '',
+            safeFadeIn > 0 ? `fi_${safeFadeIn.toFixed(1)}s` : '',
+            safeFadeOut > 0 ? `fo_${safeFadeOut.toFixed(1)}s` : '',
           ].filter(Boolean);
           targetConfig = ['trim', `${startSec.toFixed(1)}s_to_${endSec.toFixed(1)}s`, ...fadeParts].join('_');
           break;
@@ -392,25 +415,25 @@ export function AudioProcessorTool({ tool, initialFiles, onComplete }: AudioProc
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="space-y-1 text-xs">
-                    <span className="text-muted">Fade in · {fadeIn.toFixed(1)}s</span>
+                    <span className="text-muted">Fade in · {Math.min(fadeIn, Math.max(0, endSec - startSec)).toFixed(1)}s</span>
                     <input
                       type="range"
                       min={0}
-                      max={5}
+                      max={Math.min(5, Math.max(0, endSec - startSec))}
                       step={0.1}
-                      value={fadeIn}
+                      value={Math.min(fadeIn, Math.min(5, Math.max(0, endSec - startSec)))}
                       onChange={(e) => setFadeIn(Number(e.target.value))}
                       className="calm-range w-full"
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span className="text-muted">Fade out · {fadeOut.toFixed(1)}s</span>
+                    <span className="text-muted">Fade out · {Math.min(fadeOut, Math.max(0, endSec - startSec)).toFixed(1)}s</span>
                     <input
                       type="range"
                       min={0}
-                      max={5}
+                      max={Math.min(5, Math.max(0, endSec - startSec))}
                       step={0.1}
-                      value={fadeOut}
+                      value={Math.min(fadeOut, Math.min(5, Math.max(0, endSec - startSec)))}
                       onChange={(e) => setFadeOut(Number(e.target.value))}
                       className="calm-range w-full"
                     />
